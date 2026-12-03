@@ -1,0 +1,6 @@
+[project]
+name = "aegenia-llm"
+version = "0.1.0"
+description = "LLM entraîné from scratch sur machine locale (projet Aegenia)"
+requires-python = ">=3.11"
+dependencies = ["tokenizers", "datasets", "numpy", "torch"]
