@@ -3,7 +3,7 @@ import torch
 from tokenizers import Tokenizer
 from src.model import GPT, GPTConfig
 
-CHECKPOINT = "checkpoints/best.pt"
+CHECKPOINT = "checkpoints/sft.pt"
 TOKENIZER_PATH = "tokenizer/tokenizer.json"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -16,8 +16,8 @@ def load_model():
     print(f"Modèle chargé (eval loss {ckpt.get('eval_loss', 'n/a')})")
     return model, config
 
-def generate(model, config, tokenizer, prompt, max_new_tokens=200,
-             temperature=0.8, top_k=50):
+def generate(model, config, tokenizer, prompt, max_new_tokens=400,
+             temperature=0.7, top_k=50):
     # Encode le prompt ; s'il est vide, on démarre avec le token EOS
     if prompt:
         idx = torch.tensor([tokenizer.encode(prompt).ids], device=DEVICE)
@@ -30,15 +30,10 @@ def main():
     model, config = load_model()
     tokenizer = Tokenizer.from_file(TOKENIZER_PATH)
 
-    prompts = [
-        "Once upon a time, there was a little",
-        "Tom and his dog went to the",
-        "",  # génération libre sans prompt
-    ]
-    for prompt in prompts:
-        print(f"\n--- Prompt: '{prompt or '(vide)'}' ---")
-        text = generate(model, config, tokenizer, prompt)
-        print(text)
+    prompt = "Instruction: Write a story about a cat who makes a friend.\nStory:"
+    print(f"\n--- Prompt: '{prompt}' ---")
+    text = generate(model, config, tokenizer, prompt)
+    print(text)
 
 if __name__ == "__main__":
     main()
