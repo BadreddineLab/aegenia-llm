@@ -6,6 +6,8 @@ from src.model import GPT, GPTConfig
 CHECKPOINT = "checkpoints/sft.pt"
 TOKENIZER_PATH = "tokenizer/tokenizer.json"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+END_TOKEN = None  # résolu au chargement
+
 
 def load_model():
     ckpt = torch.load(CHECKPOINT, map_location=DEVICE, weights_only=False)
@@ -16,15 +18,25 @@ def load_model():
     print(f"Modèle chargé (eval loss {ckpt.get('eval_loss', 'n/a')})")
     return model, config
 
+END_TOKEN = None  # résolu au chargement
+
 def generate(model, config, tokenizer, prompt, max_new_tokens=400,
              temperature=0.7, top_k=50):
-    # Encode le prompt ; s'il est vide, on démarre avec le token EOS
-    if prompt:
-        idx = torch.tensor([tokenizer.encode(prompt).ids], device=DEVICE)
-    else:
-        idx = torch.tensor([[2]], device=DEVICE)  # EOS_ID = 2
-    out = model.generate(idx, max_new_tokens, temperature=temperature, top_k=top_k)
-    return tokenizer.decode(out[0].tolist())
+    global END_TOKEN
+    if END_TOKEN is None:
+        END_TOKEN = tokenizer.token_to_id("<|end|>")
+    idx = torch.tensor([tokenizer.encode(prompt).ids], device=DEVICE)
+    for _ in range(max_new_tokens):
+        out = model.generate(idx, 1, temperature=temperature, top_k=top_k)
+        next_id = out[0, -1].item()
+        idx = out
+        if next_id == END_TOKEN:
+            break
+    text = tokenizer.decode(idx[0].tolist())
+    # Nettoyage des artefacts résiduels
+    for artifact in ["Random sentence:", "<|end|>"]:
+        text = text.replace(artifact, "").strip()
+    return text
 
 def main():
     model, config = load_model()
