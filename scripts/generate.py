@@ -22,21 +22,19 @@ END_TOKEN = None  # résolu au chargement
 
 def generate(model, config, tokenizer, prompt, max_new_tokens=400,
              temperature=0.7, top_k=50):
-    global END_TOKEN
-    if END_TOKEN is None:
-        END_TOKEN = tokenizer.token_to_id("<|end|>")
     idx = torch.tensor([tokenizer.encode(prompt).ids], device=DEVICE)
-    for _ in range(max_new_tokens):
-        out = model.generate(idx, 1, temperature=temperature, top_k=top_k)
-        next_id = out[0, -1].item()
-        idx = out
-        if next_id == END_TOKEN:
-            break
-    text = tokenizer.decode(idx[0].tolist())
-    # Nettoyage des artefacts résiduels
-    for artifact in ["Random sentence:", "<|end|>"]:
-        text = text.replace(artifact, "").strip()
-    return text
+    out = model.generate(idx, max_new_tokens, temperature=temperature, top_k=top_k)
+    text = tokenizer.decode(out[0].tolist())
+    # L'histoire s'arrête au premier marqueur de fin, quelle que soit
+    # sa tokenisation (<|end|> est découpé en sous-tokens par le tokenizer)
+    text = text.split("<|end|>")[0]
+    # Nettoyage des artefacts résiduels du format d'entraînement
+    for artifact in ["Random sentence:", "Summary:"]:
+        if artifact in text.split("\nStory:")[-1][:30]:
+            # artefact collé juste après "Story:" → on le retire
+            lines = text.split("\n")
+            text = "\n".join(l for l in lines if not l.startswith(artifact))
+    return text.strip()
 
 def main():
     model, config = load_model()
